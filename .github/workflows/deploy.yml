@@ -1,4 +1,4 @@
-name: Deploy to Lolipop
+name: Deploy to Cloudflare Pages
 
 on:
   push:
@@ -10,11 +10,9 @@ jobs:
     steps:
       - uses: actions/checkout@v3
 
-      - name: FTPデプロイ
-        uses: SamKirkland/FTP-Deploy-Action@v4.3.4
+      - name: Cloudflare Pagesにデプロイ
+        uses: cloudflare/wrangler-action@v3
         with:
-          server: ${{ secrets.FTP_SERVER }}
-          username: ${{ secrets.FTP_USERNAME }}
-          password: ${{ secrets.FTP_PASSWORD }}
-          local-dir: ./ # ローカルのどのフォルダをアップするか
-          server-dir: /cgi_memo/ # ロリポップ側のアップロード先
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: pages deploy . --project-name=cgi-memo-app --branch=main
