@@ -1763,8 +1763,15 @@
                 pullInd.style.height = '';
             });
 
-            // ===== 疑似リアルタイム同期（30秒ポーリング） =====
-            setInterval(silentSyncMemos, 30000);
+            // ===== 同期：アプリに戻ってきたときだけ取得（連続取得は10秒空ける） =====
+            var lastSyncAt = Date.now();
+            var syncOnReturn = function () {
+                if (document.visibilityState !== 'visible' || Date.now() - lastSyncAt < 10000) return;
+                lastSyncAt = Date.now();
+                silentSyncMemos();
+            };
+            document.addEventListener('visibilitychange', syncOnReturn);
+            window.addEventListener('focus', syncOnReturn);
         }
 
         var lastSyncHash = '';
