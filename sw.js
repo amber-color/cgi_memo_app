@@ -1,4 +1,4 @@
-const CACHE_NAME = 'memo-app-v3';
+const CACHE_NAME = 'memo-app-v4';
 const STATIC_ASSETS = [
     './',
     './index.html',

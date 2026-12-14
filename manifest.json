@@ -1,6 +1,6 @@
 {
-  "name": "メモ帳",
-  "short_name": "メモ帳",
+  "name": "amemo",
+  "short_name": "amemo",
   "description": "シンプルなメモアプリ",
   "start_url": "/cgi_memo/",
   "display": "standalone",
