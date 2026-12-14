@@ -55,7 +55,7 @@ export async function onRequestPost({ request, env }) {
     }
 
     if (action === 'delete') {
-        const id = parseInt(form.get('id') || '0');
+        const id = parseInt(url.searchParams.get('id') || form.get('id') || '0');
         await env.DB.prepare('DELETE FROM memos WHERE id = ? AND user = ?').bind(id, user).run();
         return json({ status: 'deleted' });
     }
