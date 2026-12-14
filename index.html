@@ -1488,7 +1488,7 @@
                 isPulling = false;
                 if (pullInd.classList.contains('visible')) {
                     pullInd.classList.add('refreshing');
-                    loadMemos();
+                    loadMemos(true);
                 }
             });
 
@@ -1696,8 +1696,8 @@
         }
 
         // ===== メモ一覧 =====
-        function loadMemos() {
-            showLoading();
+        function loadMemos(quiet) {
+            if (!quiet) showLoading();
             ajaxRequest('memo.php?action=read', 'POST', null, function (response) {
                 hideLoading();
                 var pullInd = document.getElementById('pull-indicator');
