@@ -1,4 +1,4 @@
-const CACHE_NAME = 'memo-app-v2';
+const CACHE_NAME = 'memo-app-v3';
 const STATIC_ASSETS = [
     './',
     './index.html',
@@ -32,6 +32,7 @@ self.addEventListener('fetch', event => {
         event.respondWith(
             fetch(event.request).catch(() =>
                 new Response(JSON.stringify({ error: 'オフラインです' }), {
+                    status: 503,
                     headers: { 'Content-Type': 'application/json' }
                 })
             )

@@ -8,11 +8,17 @@ jobs:
   deploy:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v3
+      - uses: actions/checkout@v4
+
+      # 公開するファイルだけを dist に集める（PHP・CSV・設定ファイルは公開しない）
+      - name: 公開ファイルを準備
+        run: |
+          mkdir dist
+          cp index.html sw.js manifest.json icon.svg icon-192.png icon-512.png dist/
 
       - name: Cloudflare Pagesにデプロイ
         uses: cloudflare/wrangler-action@v3
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          command: pages deploy . --project-name=amemo --branch=main
+          command: pages deploy dist --project-name=amemo --branch=main

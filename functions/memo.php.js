@@ -1,3 +1,5 @@
+import { userFromToken, jstNow } from '../lib/auth.js';
+
 function b64d(str) {
     try {
         const bytes = atob(str);
@@ -9,27 +11,16 @@ function b64d(str) {
     }
 }
 
-function jstNow() {
-    return new Date(Date.now() + 9 * 3600 * 1000).toISOString().replace('T', ' ').slice(0, 19);
-}
-
 export async function onRequestPost({ request, env }) {
     const url = new URL(request.url);
     const action = url.searchParams.get('action') || '';
-
     const form = await request.formData();
-    const user = form.get('user') || '';
 
     const h = { 'Content-Type': 'application/json; charset=UTF-8' };
-    const json = (obj) => new Response(JSON.stringify(obj), { headers: h });
+    const json = (obj, status = 200) => new Response(JSON.stringify(obj), { status, headers: h });
 
-    const pw = form.get('pw') || '';
-    const account = user && pw
-        ? await env.DB.prepare('SELECT password FROM users WHERE id = ?').bind(user).first()
-        : null;
-    if (!account || account.password !== pw) {
-        return new Response(JSON.stringify({ error: 'unauthorized' }), { status: 401, headers: h });
-    }
+    const user = await userFromToken(env, form.get('token') || '');
+    if (!user) return json({ error: 'unauthorized' }, 401);
 
     if (action === 'read') {
         const { results } = await env.DB.prepare(
@@ -44,20 +35,19 @@ export async function onRequestPost({ request, env }) {
         const body = b64d(form.get('body') || '');
         const updated_at = jstNow();
 
-        let newId;
         if (id === 'new') {
             const result = await env.DB.prepare(
                 'INSERT INTO memos (user, title, body, updated_at) VALUES (?, ?, ?, ?)'
             ).bind(user, title, body, updated_at).run();
-            newId = result.meta.last_row_id;
-        } else {
-            await env.DB.prepare(
-                'UPDATE memos SET title = ?, body = ?, updated_at = ? WHERE id = ? AND user = ?'
-            ).bind(title, body, updated_at, parseInt(id), user).run();
-            newId = parseInt(id);
+            return json({ id: result.meta.last_row_id, updated_at });
         }
 
-        return json({ id: newId });
+        const memoId = parseInt(id);
+        const result = await env.DB.prepare(
+            'UPDATE memos SET title = ?, body = ?, updated_at = ? WHERE id = ? AND user = ?'
+        ).bind(title, body, updated_at, memoId, user).run();
+        if (!result.meta.changes) return json({ error: 'not found' }, 404);
+        return json({ id: memoId, updated_at });
     }
 
     if (action === 'delete') {
@@ -66,5 +56,5 @@ export async function onRequestPost({ request, env }) {
         return json({ status: 'deleted' });
     }
 
-    return json({ error: 'unknown action' });
+    return json({ error: 'unknown action' }, 400);
 }

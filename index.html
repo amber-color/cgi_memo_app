@@ -995,6 +995,33 @@
             Quill.register(HrBlot, true);
         })();
 
+        // 表のHTMLから表関連のタグと安全な属性だけを残す（スクリプト埋め込み対策）
+        function sanitizeTableHtml(html) {
+            var ALLOWED_TAGS = ['TABLE', 'THEAD', 'TBODY', 'TFOOT', 'TR', 'TD', 'TH', 'BR',
+                'B', 'STRONG', 'I', 'EM', 'U', 'S', 'SPAN', 'P', 'CODE'];
+            var ALLOWED_ATTRS = ['colspan', 'rowspan', 'style'];
+            var doc = new DOMParser().parseFromString('<body>' + (html || '') + '</body>', 'text/html');
+            (function clean(parent) {
+                Array.from(parent.childNodes).forEach(function (node) {
+                    if (node.nodeType === 3) return;
+                    if (node.nodeType !== 1 || ALLOWED_TAGS.indexOf(node.tagName) === -1) {
+                        // 許可外の要素は中身のテキストだけ残す
+                        parent.replaceChild(document.createTextNode(node.nodeType === 1 ? node.textContent : ''), node);
+                        return;
+                    }
+                    Array.from(node.attributes).forEach(function (a) {
+                        var name = a.name.toLowerCase();
+                        if (ALLOWED_ATTRS.indexOf(name) === -1 ||
+                            (name === 'style' && /url\s*\(|expression\s*\(/i.test(a.value))) {
+                            node.removeAttribute(a.name);
+                        }
+                    });
+                    clean(node);
+                });
+            })(doc.body);
+            return doc.body.innerHTML;
+        }
+
         // ===== 表用カスタムブロット（Quill初期化前に登録） =====
         // BlockEmbed として登録することで Quill が内部構造を正規化しない
         (function () {
@@ -1002,7 +1029,7 @@
             var HtmlTableBlot = (class extends BlockEmbed {
                 static create(value) {
                     var node = super.create();
-                    node.innerHTML = value;
+                    node.innerHTML = sanitizeTableHtml(value);
                     node.querySelectorAll('td, th').forEach(function (cell) {
                         cell.contentEditable = 'true';
                         // 空セルは必ず <br> で初期化
@@ -1213,7 +1240,7 @@
             var toolbar = document.querySelector('.ql-toolbar');
             if (!toolbar) return;
 
-            function makeBtn(title, svgInner, onClick) {
+            function makeBtn(title, doneMsg, svgInner, onClick) {
                 var group = document.createElement('span');
                 group.className = 'ql-formats';
                 var btn = document.createElement('button');
@@ -1223,14 +1250,17 @@
                 btn.addEventListener('mousedown', function (e) {
                     e.preventDefault();
                     e.stopPropagation();
-                    onClick();
-                    btn.innerHTML = CHECK_SVG;
-                    btn.classList.add('copied');
-                    clearTimeout(btn._copyTimer);
-                    btn._copyTimer = setTimeout(function () {
-                        btn.innerHTML = svgInner;
-                        btn.classList.remove('copied');
-                    }, 1500);
+                    onClick().then(function (ok) {
+                        if (!ok) { showToast('コピーできませんでした'); return; }
+                        showToast(doneMsg);
+                        btn.innerHTML = CHECK_SVG;
+                        btn.classList.add('copied');
+                        clearTimeout(btn._copyTimer);
+                        btn._copyTimer = setTimeout(function () {
+                            btn.innerHTML = svgInner;
+                            btn.classList.remove('copied');
+                        }, 1500);
+                    });
                 });
                 group.appendChild(btn);
                 toolbar.appendChild(group);
@@ -1238,14 +1268,14 @@
 
             var CHECK_SVG = '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#2E9E5B" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5l3.5 3.5L13 4.5"/></svg>';
 
-            makeBtn('全文をコピー',
+            makeBtn('全文をコピー', '全文をコピーしました',
                 '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect class="ql-stroke" x="5" y="1" width="9" height="11" rx="1.5"/><path class="ql-stroke" d="M3 4H2a1 1 0 00-1 1v9a1 1 0 001 1h8a1 1 0 001-1v-1"/></svg>',
-                function () { copyAllContent(); showToast('全文をコピーしました'); }
+                copyAllContent
             );
 
-            makeBtn('Markdownとしてコピー',
+            makeBtn('Markdownとしてコピー', 'Markdownをコピーしました',
                 '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect class="ql-stroke" x="1" y="3" width="14" height="10" rx="1.5"/><path class="ql-stroke" d="M4 10.5V6l2.5 2.5L9 6v4.5"/><line class="ql-stroke" x1="11" y1="10.5" x2="13" y2="10.5"/><line class="ql-stroke" x1="12" y1="6" x2="12" y2="10.5"/></svg>',
-                function () { copyAsMarkdown(); showToast('Markdownをコピーしました'); }
+                copyAsMarkdown
             );
         })();
 
@@ -1341,6 +1371,11 @@
                 pendingAction = null;
             };
 
+            // 未保存のままタブを閉じる・再読み込みする前に警告
+            window.addEventListener('beforeunload', function (e) {
+                if (isDirty) { e.preventDefault(); e.returnValue = ''; }
+            });
+
             // URLパラメータ自動ログイン
             var params = new URLSearchParams(location.search);
             var id = params.get('id');
@@ -1349,11 +1384,10 @@
             if (pw) document.getElementById('password').value = pw;
             if (id && pw) { login(); return; }
 
-            // セッション復元
-            var savedId = sessionStorage.getItem('userId');
-            if (savedId) { showMemoScreen(); return; }
+            // 保存済みトークンで自動ログイン
+            if (localStorage.getItem('sessionToken')) { showMemoScreen(); return; }
 
-            // PWA自動ログイン（localStorageに保存済みの認証情報を使用）
+            // 旧バージョンで保存したID/パスワードからトークン方式へ移行
             var autoId = localStorage.getItem('autoLoginId');
             var autoPw = localStorage.getItem('autoLoginPw');
             if (autoId && autoPw) {
@@ -1392,11 +1426,13 @@
                 msg.textContent = 'ネットワークエラー。再試行してください。';
                 return;
             }
-            if (text.includes('ログイン成功')) {
-                sessionStorage.setItem('userId', id);
-                sessionStorage.setItem('userPw', pw);
-                localStorage.setItem('autoLoginId', id);
-                localStorage.setItem('autoLoginPw', pw);
+            var token = res.headers.get('X-Session-Token');
+            if (text.includes('ログイン成功') && token) {
+                localStorage.setItem('sessionToken', token);
+                localStorage.setItem('userId', id);
+                localStorage.removeItem('autoLoginId');
+                localStorage.removeItem('autoLoginPw');
+                document.getElementById('password').value = '';
                 if (location.search) history.replaceState(null, '', location.pathname);
                 showMemoScreen();
             } else {
@@ -1410,19 +1446,32 @@
             var msg = document.getElementById('login-msg');
             if (!id || !pw) { msg.textContent = 'IDとパスワードを入力してください。'; return; }
 
-            var res = await fetch('auth.php', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-                body: 'mode=register&id=' + encodeURIComponent(id) + '&pw=' + encodeURIComponent(pw)
-            });
-            msg.textContent = await res.text();
+            try {
+                var res = await fetch('auth.php', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                    body: 'mode=register&id=' + encodeURIComponent(id) + '&pw=' + encodeURIComponent(pw)
+                });
+                msg.textContent = await res.text();
+            } catch (e) {
+                msg.textContent = 'ネットワークエラー。再試行してください。';
+            }
         }
 
         function logout() {
-            sessionStorage.removeItem('userId');
-            sessionStorage.removeItem('userPw');
-            localStorage.removeItem('autoLoginId');
-            localStorage.removeItem('autoLoginPw');
+            var token = localStorage.getItem('sessionToken');
+            if (token) {
+                fetch('auth.php', {
+                    method: 'POST',
+                    keepalive: true,
+                    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                    body: 'mode=logout&token=' + encodeURIComponent(token)
+                }).catch(function () {});
+            }
+            ['sessionToken', 'userId', 'autoLoginId', 'autoLoginPw'].forEach(function (k) {
+                localStorage.removeItem(k);
+            });
+            isDirty = false;
             location.reload();
         }
 
@@ -1508,18 +1557,50 @@
         }
 
         var lastSyncHash = '';
+        var openedUpdatedAt = null;
+
+        function memoHash(list) {
+            return list.map(function (m) { return m.id + ':' + m.updated_at; }).join('|');
+        }
+
+        // 一覧データを更新して表示（検索中なら絞り込みを維持）
+        function setMemoData(list) {
+            memoData = Array.isArray(list) ? list : [];
+            memoData.sort(function (a, b) {
+                return a.updated_at < b.updated_at ? 1 : a.updated_at > b.updated_at ? -1 : 0;
+            });
+            lastSyncHash = memoHash(memoData);
+            searchMemos();
+        }
+
         function silentSyncMemos() {
             ajaxRequest('memo.php?action=read', 'POST', '', function (response) {
                 var newData;
                 try { newData = JSON.parse(response); } catch (e) { return; }
-                newData.sort(function (a, b) { return new Date(b.updated_at) - new Date(a.updated_at); });
-                var hash = newData.map(function (m) { return m.id + ':' + m.updated_at; }).join('|');
-                if (hash === lastSyncHash) return;
-                lastSyncHash = hash;
-                memoData = newData;
-                displayMemos(newData);
-                showToast('他の端末で更新されました');
-            });
+                if (!Array.isArray(newData)) return;
+                if (memoHash(newData.slice().sort(function (a, b) {
+                    return a.updated_at < b.updated_at ? 1 : a.updated_at > b.updated_at ? -1 : 0;
+                })) === lastSyncHash) return;
+
+                var msg = '他の端末で更新されました';
+                var openId = document.getElementById('memo-id').value;
+                if (openId && openId !== 'new') {
+                    var open = newData.find(function (m) { return String(m.id) === openId; });
+                    if (!open) {
+                        msg = '開いているメモは他の端末で削除されました';
+                    } else if (openedUpdatedAt && open.updated_at !== openedUpdatedAt) {
+                        if (isDirty) {
+                            msg = '開いているメモが他の端末で更新されています（保存すると上書きします）';
+                            openedUpdatedAt = open.updated_at;
+                        } else {
+                            openEditor(open, true);
+                            msg = '開いているメモを最新の内容に更新しました';
+                        }
+                    }
+                }
+                setMemoData(newData);
+                showToast(msg);
+            }, true);
         }
 
         function showToast(msg) {
@@ -1547,12 +1628,14 @@
         });
 
         // ===== コピーユーティリティ =====
+        // コピー関数はすべて成功可否(boolean)を返す Promise
         function copyText(text) {
-            if (navigator.clipboard) {
-                navigator.clipboard.writeText(text).catch(function () { execCopy(text); });
-            } else {
-                execCopy(text);
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                return navigator.clipboard.writeText(text)
+                    .then(function () { return true; })
+                    .catch(function () { return execCopy(text); });
             }
+            return Promise.resolve(execCopy(text));
         }
 
         function execCopy(text) {
@@ -1562,8 +1645,10 @@
             document.body.appendChild(ta);
             ta.focus();
             ta.select();
-            try { document.execCommand('copy'); } catch (e) {}
+            var ok = false;
+            try { ok = document.execCommand('copy'); } catch (e) {}
             document.body.removeChild(ta);
+            return ok;
         }
 
         // ===== 全文コピー =====
@@ -1575,15 +1660,16 @@
                     'text/html': new Blob([html], { type: 'text/html' }),
                     'text/plain': new Blob([text], { type: 'text/plain' })
                 });
-                navigator.clipboard.write([item]).catch(function () { copyText(text); });
-            } else {
-                copyText(text);
+                return navigator.clipboard.write([item])
+                    .then(function () { return true; })
+                    .catch(function () { return copyText(text); });
             }
+            return copyText(text);
         }
 
         // ===== Markdownコピー =====
         function copyAsMarkdown() {
-            copyText(htmlToMarkdown(quill.root.innerHTML));
+            return copyText(htmlToMarkdown(quill.root.innerHTML));
         }
 
         function htmlToMarkdown(html) {
@@ -1682,21 +1768,29 @@
         }
 
         // ===== AJAX =====
-        function ajaxRequest(url, method, data, callback) {
-            var userId = sessionStorage.getItem('userId') || '';
-            if (!userId) return;
-            var userPw = sessionStorage.getItem('userPw') || localStorage.getItem('autoLoginPw') || '';
+        // silent: 失敗時にトーストを出さない（定期同期用）
+        function ajaxRequest(url, method, data, callback, silent) {
+            var token = localStorage.getItem('sessionToken') || '';
+            if (!token) return;
 
             var xhr = new XMLHttpRequest();
             xhr.open(method, url, true);
             xhr.setRequestHeader('Content-Type', 'application/x-www-form-urlencoded');
-            var sendData = (data ? data + '&' : '') + 'user=' + encodeURIComponent(userId) +
-                '&pw=' + encodeURIComponent(userPw);
-            xhr.onreadystatechange = function () {
-                if (xhr.readyState !== 4) return;
+            var sendData = (data ? data + '&' : '') + 'token=' + encodeURIComponent(token);
+            var fail = function (msg) {
+                hideLoading();
+                var pullInd = document.getElementById('pull-indicator');
+                if (pullInd) pullInd.classList.remove('visible', 'refreshing');
+                if (!silent) showToast(msg);
+            };
+            xhr.onload = function () {
                 if (xhr.status === 200) callback(xhr.responseText);
                 else if (xhr.status === 401) logout();
+                else if (xhr.status === 503) fail('オフラインのため保存・読み込みできません');
+                else if (xhr.status === 404) fail('このメモは他の端末で削除されています');
+                else fail('サーバーエラー（' + xhr.status + '）。もう一度お試しください');
             };
+            xhr.onerror = function () { fail('通信エラー。もう一度お試しください'); };
             xhr.send(sendData);
         }
 
@@ -1718,11 +1812,9 @@
                 hideLoading();
                 var pullInd = document.getElementById('pull-indicator');
                 if (pullInd) pullInd.classList.remove('visible', 'refreshing');
-                try { memoData = JSON.parse(response); } catch (e) { memoData = []; }
-                memoData.sort(function (a, b) { return new Date(b.updated_at) - new Date(a.updated_at); });
-                var hash = memoData.map(function (m) { return m.id + ':' + m.updated_at; }).join('|');
-                lastSyncHash = hash;
-                displayMemos(memoData);
+                var list;
+                try { list = JSON.parse(response); } catch (e) { list = []; }
+                setMemoData(list);
             });
         }
 
@@ -1766,6 +1858,7 @@
         function createNewMemo() {
             requestSwitch(function () {
                 selectedMemoId = null;
+                openedUpdatedAt = null;
                 document.getElementById('memo-id').value = 'new';
                 var jst = new Date(new Date().toLocaleString('ja-JP', { timeZone: 'Asia/Tokyo' }));
                 document.getElementById('memo-title').value =
@@ -1780,8 +1873,10 @@
             });
         }
 
-        function openEditor(memo) {
+        // keepScreen: 画面遷移せず内容だけ差し替える（同期による更新用）
+        function openEditor(memo, keepScreen) {
             selectedMemoId = memo.id;
+            openedUpdatedAt = memo.updated_at;
             document.getElementById('memo-id').value = memo.id;
             document.getElementById('memo-title').value = memo.title;
 
@@ -1800,7 +1895,7 @@
             }
 
             highlightActiveMemo();
-            document.getElementById('editor-screen').classList.add('active');
+            if (!keepScreen) document.getElementById('editor-screen').classList.add('active');
             // 非同期で clean にして Quill の API 由来 text-change より後に確実にリセット
             setTimeout(setCleanState, 0);
         }
@@ -1826,11 +1921,17 @@
                 function (response) {
                     hideLoading();
                     var result;
-                    try { result = JSON.parse(response); } catch (e) { return; }
+                    try { result = JSON.parse(response); } catch (e) { result = null; }
+                    if (!result || !result.id) {
+                        showToast('保存に失敗しました。もう一度お試しください');
+                        return;
+                    }
 
                     var newId = result.id;
                     selectedMemoId = newId;
+                    openedUpdatedAt = result.updated_at;
                     document.getElementById('memo-id').value = newId;
+                    showToast('保存しました');
 
                     // 保存後にdirtyフラグをリセット（モバイルで一覧に戻った後の誤警告を防ぐ）
                     setCleanState();
@@ -1847,10 +1948,10 @@
 
         function loadMemosWithSelection(activeId) {
             ajaxRequest('memo.php?action=read', 'POST', '', function (response) {
-                try { memoData = JSON.parse(response); } catch (e) { return; }
-                memoData.sort(function (a, b) { return new Date(b.updated_at) - new Date(a.updated_at); });
+                var list;
+                try { list = JSON.parse(response); } catch (e) { return; }
                 selectedMemoId = Number(activeId);
-                displayMemos(memoData);
+                setMemoData(list);
             });
         }
 
@@ -1865,20 +1966,22 @@
                 modal.style.display = 'none';
                 ajaxRequest('memo.php?action=delete&id=' + encodeURIComponent(id), 'POST', null, function () {
                     ajaxRequest('memo.php?action=read', 'POST', null, function (response) {
-                        try { memoData = JSON.parse(response); } catch (e) { memoData = []; }
-                        memoData.sort(function (a, b) { return new Date(b.updated_at) - new Date(a.updated_at); });
+                        var list;
+                        try { list = JSON.parse(response); } catch (e) { list = []; }
+                        setMemoData(list);
+                        showToast('削除しました');
 
-                        if (memoData.length > 0) {
-                            selectedMemoId = memoData[0].id;
-                            displayMemos(memoData);
+                        // PCは先頭のメモを開く。スマホ・メモなしは一覧に戻る
+                        if (memoData.length > 0 && window.innerWidth > 768) {
                             openEditor(memoData[0]);
                         } else {
                             selectedMemoId = null;
+                            openedUpdatedAt = null;
                             document.getElementById('memo-id').value = '';
                             document.getElementById('memo-title').value = '';
                             quill.setContents([]);
                             setCleanState();
-                            displayMemos([]);
+                            highlightActiveMemo();
                             _doBackToList();
                         }
                     });
