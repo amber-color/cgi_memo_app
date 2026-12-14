@@ -14,7 +14,7 @@ jobs:
       - name: 公開ファイルを準備
         run: |
           mkdir dist
-          cp index.html sw.js manifest.json icon.svg icon-192.png icon-512.png dist/
+          cp index.html sw.js manifest.json icon.svg icon-192.png icon-512.png _redirects dist/
 
       - name: Cloudflare Pagesにデプロイ
         uses: cloudflare/wrangler-action@v3

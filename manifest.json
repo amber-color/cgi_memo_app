@@ -2,11 +2,11 @@
   "name": "amemo",
   "short_name": "amemo",
   "description": "シンプルなメモアプリ",
-  "start_url": "/cgi_memo/",
+  "start_url": "./",
   "display": "standalone",
   "orientation": "any",
-  "background_color": "#1E1E1E",
-  "theme_color": "#1E1E1E",
+  "background_color": "#FAFAFA",
+  "theme_color": "#FAFAFA",
   "icons": [
     {
       "src": "icon-192.png",
@@ -20,5 +20,6 @@
       "type": "image/png",
       "purpose": "any maskable"
     }
-  ]
+  ],
+  "scope": "./"
 }
