@@ -1394,6 +1394,7 @@
             }
             if (text.includes('ログイン成功')) {
                 sessionStorage.setItem('userId', id);
+                sessionStorage.setItem('userPw', pw);
                 localStorage.setItem('autoLoginId', id);
                 localStorage.setItem('autoLoginPw', pw);
                 if (location.search) history.replaceState(null, '', location.pathname);
@@ -1419,6 +1420,7 @@
 
         function logout() {
             sessionStorage.removeItem('userId');
+            sessionStorage.removeItem('userPw');
             localStorage.removeItem('autoLoginId');
             localStorage.removeItem('autoLoginPw');
             location.reload();
@@ -1683,13 +1685,17 @@
         function ajaxRequest(url, method, data, callback) {
             var userId = sessionStorage.getItem('userId') || '';
             if (!userId) return;
+            var userPw = sessionStorage.getItem('userPw') || localStorage.getItem('autoLoginPw') || '';
 
             var xhr = new XMLHttpRequest();
             xhr.open(method, url, true);
             xhr.setRequestHeader('Content-Type', 'application/x-www-form-urlencoded');
-            var sendData = (data ? data + '&' : '') + 'user=' + encodeURIComponent(userId);
+            var sendData = (data ? data + '&' : '') + 'user=' + encodeURIComponent(userId) +
+                '&pw=' + encodeURIComponent(userPw);
             xhr.onreadystatechange = function () {
-                if (xhr.readyState === 4 && xhr.status === 200) callback(xhr.responseText);
+                if (xhr.readyState !== 4) return;
+                if (xhr.status === 200) callback(xhr.responseText);
+                else if (xhr.status === 401) logout();
             };
             xhr.send(sendData);
         }

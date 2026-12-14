@@ -23,7 +23,13 @@ export async function onRequestPost({ request, env }) {
     const h = { 'Content-Type': 'application/json; charset=UTF-8' };
     const json = (obj) => new Response(JSON.stringify(obj), { headers: h });
 
-    if (!user) return json([]);
+    const pw = form.get('pw') || '';
+    const account = user && pw
+        ? await env.DB.prepare('SELECT password FROM users WHERE id = ?').bind(user).first()
+        : null;
+    if (!account || account.password !== pw) {
+        return new Response(JSON.stringify({ error: 'unauthorized' }), { status: 401, headers: h });
+    }
 
     if (action === 'read') {
         const { results } = await env.DB.prepare(
