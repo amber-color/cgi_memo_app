@@ -4,4 +4,4 @@ compatibility_date = "2024-09-23"
 [[d1_databases]]
 binding = "DB"
 database_name = "cgi-memo-db"
-database_id = "REPLACE_WITH_YOUR_D1_DATABASE_ID"
+database_id = "77dcc6e9-666a-48b2-be2a-ff68e1be816a"
