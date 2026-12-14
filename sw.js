@@ -1,4 +1,4 @@
-const CACHE_NAME = 'memo-app-v1';
+const CACHE_NAME = 'memo-app-v2';
 const STATIC_ASSETS = [
     './',
     './index.html',
@@ -39,7 +39,19 @@ self.addEventListener('fetch', event => {
         return;
     }
 
-    // 静的リソースはキャッシュ優先
+    // ページ本体はネットワーク優先（更新を即反映、オフライン時のみキャッシュ）
+    if (event.request.mode === 'navigate') {
+        event.respondWith(
+            fetch(event.request).then(response => {
+                const toCache = response.clone();
+                caches.open(CACHE_NAME).then(cache => cache.put('./index.html', toCache));
+                return response;
+            }).catch(() => caches.match('./index.html'))
+        );
+        return;
+    }
+
+    // CDN等の静的リソースはキャッシュ優先
     event.respondWith(
         caches.match(event.request).then(cached => {
             if (cached) return cached;
