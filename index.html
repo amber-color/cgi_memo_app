@@ -1371,16 +1371,23 @@
             var msg = document.getElementById('login-msg');
             if (!id || !pw) { msg.textContent = 'IDとパスワードを入力してください。'; return; }
 
-            var res = await fetch('auth.php', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-                body: 'mode=login&id=' + encodeURIComponent(id) + '&pw=' + encodeURIComponent(pw)
-            });
-            var text = await res.text();
+            var text;
+            try {
+                var res = await fetch('auth.php', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                    body: 'mode=login&id=' + encodeURIComponent(id) + '&pw=' + encodeURIComponent(pw)
+                });
+                text = await res.text();
+            } catch (e) {
+                msg.textContent = 'ネットワークエラー。再試行してください。';
+                return;
+            }
             if (text.includes('ログイン成功')) {
                 sessionStorage.setItem('userId', id);
                 localStorage.setItem('autoLoginId', id);
                 localStorage.setItem('autoLoginPw', pw);
+                if (location.search) history.replaceState(null, '', location.pathname);
                 showMemoScreen();
             } else {
                 msg.textContent = text;
