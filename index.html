@@ -1310,6 +1310,36 @@
             });
         })();
 
+        // ===== 「- [ ] 項目」形式（iPhoneメモ等）の貼り付けをチェックリストに変換 =====
+        (function () {
+            var CHECK_LINE = /^([ \t\u3000]*)[-*+・]\s*\[([ xX✓✔])\]\s?(.*)$/;
+            quill.root.addEventListener('paste', function (e) {
+                if (!e.clipboardData || (e.target.closest && e.target.closest('.ql-html-table'))) return;
+                var text = (e.clipboardData.getData('text/plain') || '').replace(/\r\n?/g, '\n');
+                var lines = text.replace(/\n$/, '').split('\n');
+                if (!lines.some(function (l) { return CHECK_LINE.test(l); })) return;
+
+                e.preventDefault();
+                e.stopImmediatePropagation();
+                var Delta = Quill.import('delta');
+                var range = quill.getSelection(true);
+                var index = range ? range.index : quill.getLength() - 1;
+                var delta = new Delta();
+                // 行の途中に貼った場合は改行してから始める
+                if (index > 0 && quill.getText(index - 1, 1) !== '\n') delta.insert('\n');
+                lines.forEach(function (line) {
+                    var m = line.match(CHECK_LINE);
+                    if (!m) { delta.insert(line).insert('\n'); return; }
+                    var depth = Math.floor(m[1].replace(/\t|\u3000/g, '  ').length / 2);
+                    var attrs = { list: m[2] === ' ' ? 'unchecked' : 'checked' };
+                    if (depth > 0) attrs.indent = depth;
+                    delta.insert(m[3]).insert('\n', attrs);
+                });
+                quill.updateContents(new Delta().retain(index).delete(range ? range.length : 0).concat(delta), 'user');
+                quill.setSelection(index + delta.length(), 0, 'silent');
+            }, true);
+        })();
+
         // ===== <hr> ペースト時の変換（clipboard matcher） =====
         quill.clipboard.addMatcher('HR', function () {
             var Delta = Quill.import('delta');
@@ -1684,18 +1714,14 @@
                 }
             }, true);
 
-            // チェックボックスリストのクリックでオン/オフを切り替え
-            quill.root.addEventListener('click', function (e) {
-                var ui = e.target.closest && e.target.closest('li[data-list="checked"] > .ql-ui, li[data-list="unchecked"] > .ql-ui');
-                if (!ui) return;
-                var li = ui.parentElement;
-                var current = li.getAttribute('data-list');
-                var blot = Quill.find(li);
-                if (!blot) return;
-                var index = quill.getIndex(blot);
-                quill.formatLine(index, 1, 'list', current === 'checked' ? 'unchecked' : 'checked', 'user');
-                isDirty = true;
-                e.preventDefault();
+            // チェックボックスのオン/オフ自体は Quill が mousedown/touchstart で行う。
+            // ここでも切り替えると二重に反転して元に戻ってしまうので、未保存マークだけ付ける
+            ['mousedown', 'touchstart'].forEach(function (type) {
+                quill.root.addEventListener(type, function (e) {
+                    if (e.target.closest && e.target.closest('li[data-list="checked"] > .ql-ui, li[data-list="unchecked"] > .ql-ui')) {
+                        isDirty = true;
+                    }
+                }, true);
             });
 
             // 表セル内での Backspace/Delete が Quill の embed 削除ロジックに伝播しないよう阻止
