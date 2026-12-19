@@ -613,6 +613,44 @@
             to { transform: rotate(360deg); }
         }
 
+        /* ===== エディタの「その他」メニュー ===== */
+        #more-menu {
+            display: none;
+            position: fixed;
+            min-width: 210px;
+            padding: 6px;
+            border-radius: 10px;
+            z-index: 600;
+            background: #2A2A2A;
+            border: 1px solid #444;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.5);
+        }
+        #more-menu.open { display: block; }
+        #more-menu button {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            width: 100%;
+            padding: 11px 12px;
+            font-size: 15px;
+            text-align: left;
+            color: #DDD;
+            background: none;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+        }
+        #more-menu button:hover { background: rgba(255,255,255,0.08); }
+        #more-menu button.copied { color: #2E9E5B; }
+        body.light #more-menu {
+            background: #FFF;
+            border-color: #DDD;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.15);
+        }
+        body.light #more-menu button { color: #333; }
+        body.light #more-menu button:hover { background: rgba(0,0,0,0.05); }
+        #more-btn[aria-expanded="true"] { background: rgba(128,128,128,0.2); }
+
         /* ===== 表サイズ選択ピッカー ===== */
         #table-size-picker {
             display: none;
@@ -690,14 +728,18 @@
         body.light .ql-editor th { border-color: #CCC; }
 
         /* ===== ヘッダーピッカー 日本語化 ===== */
-        .ql-snow .ql-picker.ql-header .ql-picker-label::before,
         .ql-snow .ql-picker.ql-header .ql-picker-item::before { content: '標準' !important; }
-        .ql-snow .ql-picker.ql-header .ql-picker-label[data-value="1"]::before,
         .ql-snow .ql-picker.ql-header .ql-picker-item[data-value="1"]::before { content: '見出し1' !important; }
-        .ql-snow .ql-picker.ql-header .ql-picker-label[data-value="2"]::before,
         .ql-snow .ql-picker.ql-header .ql-picker-item[data-value="2"]::before { content: '見出し2' !important; }
-        .ql-snow .ql-picker.ql-header .ql-picker-label[data-value="3"]::before,
         .ql-snow .ql-picker.ql-header .ql-picker-item[data-value="3"]::before { content: '見出し3' !important; }
+        /* ツールバー上のラベルは幅を取らないよう H / H1〜H3 だけ表示 */
+        .ql-snow .ql-picker.ql-header { width: 38px; }
+        .ql-snow .ql-picker.ql-header .ql-picker-label { padding-left: 4px; padding-right: 12px; font-weight: 700; }
+        .ql-snow .ql-picker.ql-header .ql-picker-label svg { width: 10px; right: 0; }
+        .ql-snow .ql-picker.ql-header .ql-picker-label::before { content: 'H' !important; }
+        .ql-snow .ql-picker.ql-header .ql-picker-label[data-value="1"]::before { content: 'H1' !important; }
+        .ql-snow .ql-picker.ql-header .ql-picker-label[data-value="2"]::before { content: 'H2' !important; }
+        .ql-snow .ql-picker.ql-header .ql-picker-label[data-value="3"]::before { content: 'H3' !important; }
 
         /* ===== ピッカードロップダウン（position:fixed 後の見た目） ===== */
         .ql-snow .ql-picker-options {
@@ -1062,6 +1104,18 @@
     <!-- ▼トースト通知 -->
     <div id="sync-toast"></div>
 
+    <!-- ▼エディタの「その他」メニュー -->
+    <div id="more-menu" role="menu">
+        <button type="button" role="menuitem" data-action="copy-all">
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="1" width="9" height="11" rx="1.5"/><path d="M3 4H2a1 1 0 00-1 1v9a1 1 0 001 1h8a1 1 0 001-1v-1"/></svg>
+            <span>全文をコピー</span>
+        </button>
+        <button type="button" role="menuitem" data-action="copy-md">
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="1" y="3" width="14" height="10" rx="1.5"/><path d="M4 10.5V6l2.5 2.5L9 6v4.5"/><line x1="11" y1="10.5" x2="13" y2="10.5"/><line x1="12" y1="6" x2="12" y2="10.5"/></svg>
+            <span>Markdownとしてコピー</span>
+        </button>
+    </div>
+
     <!-- ▼表サイズ選択ピッカー -->
     <div id="table-size-picker">
         <div class="table-grid" id="table-grid"></div>
@@ -1109,6 +1163,9 @@
                             </button>
                             <button class="icon-btn" id="delete-memo" title="削除">
                                 <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="3" y1="5" x2="15" y2="5"/><path d="M7.5 5V3.5a.5.5 0 01.5-.5h2a.5.5 0 01.5.5V5"/><path d="M5.5 5.5l1 9h5l1-9"/></svg>
+                            </button>
+                            <button class="icon-btn" id="more-btn" title="その他" aria-label="その他" aria-haspopup="menu" aria-expanded="false">
+                                <svg width="18" height="18" viewBox="0 0 18 18" fill="currentColor"><circle cx="4" cy="9" r="1.5"/><circle cx="9" cy="9" r="1.5"/><circle cx="14" cy="9" r="1.5"/></svg>
                             </button>
                         </div>
                         <!-- ql-toolbar はQuill初期化後にJSでここに移動 -->
@@ -1228,10 +1285,11 @@
         var quill = new Quill('#quill-editor', {
             theme: 'snow',
             modules: {
-                toolbar: [
+                // よく使う順。x-* は独自ボタンの置き場所（中身と動作は後で差し込む）
+                toolbar: { handlers: { 'x-check': function () {}, 'x-hr': function () {}, 'x-table': function () {} }, container: [
+                    ['x-check', { 'list': 'bullet' }, { 'list': 'ordered' }],
                     [{ 'header': [1, 2, 3, false] }],
-                    ['bold', 'italic', 'underline', 'strike'],
-                    [{ 'color': [
+                    ['bold', 'strike', { 'color': [
                         '',
                         '#000000', '#444444', '#888888', '#bbbbbb', '#ffffff',
                         '#e60000', '#ff9900', '#ffff00', '#008a00', '#0066cc', '#9933ff',
@@ -1244,11 +1302,10 @@
                         '#f06666', '#ffc266', '#ffff66', '#66b966', '#66a3e0', '#c285ff',
                         '#a10000', '#b26b00', '#b2b200', '#006100', '#0047b2', '#6b24b2'
                     ] }],
-                    [{ 'list': 'ordered' }, { 'list': 'bullet' }],
-                    ['blockquote', 'code-block'],
-                    ['link', 'image'],
+                    ['x-hr', 'x-table'],
+                    ['blockquote', 'code-block', 'link', 'image', 'italic', 'underline'],
                     ['clean']
-                ]
+                ] }
             },
             placeholder: '本文を入力...'
         });
@@ -1348,12 +1405,8 @@
 
         // ===== 水平線ボタンをツールバーに追加 =====
         (function () {
-            var toolbar = document.querySelector('.ql-toolbar');
-            if (!toolbar) return;
-            var group = document.createElement('span');
-            group.className = 'ql-formats';
-            var btn = document.createElement('button');
-            btn.type = 'button';
+            var btn = document.querySelector('.ql-toolbar .ql-x-hr');
+            if (!btn) return;
             btn.title = '水平線を挿入';
             btn.innerHTML = '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke-width="1.5" stroke-linecap="round"><line class="ql-stroke" x1="1" y1="5" x2="15" y2="5"/><line class="ql-stroke" x1="1" y1="11" x2="15" y2="11"/></svg>';
             btn.addEventListener('mousedown', function (e) {
@@ -1366,38 +1419,26 @@
                 quill.setSelection(index + 1, 0);
                 isDirty = true;
             });
-            group.appendChild(btn);
-            toolbar.appendChild(group);
         })();
 
         // ===== 表挿入ボタンをツールバーに追加 =====
         (function () {
-            var toolbar = document.querySelector('.ql-toolbar');
-            if (!toolbar) return;
-            var group = document.createElement('span');
-            group.className = 'ql-formats';
-            var btn = document.createElement('button');
-            btn.type = 'button';
+            var btn = document.querySelector('.ql-toolbar .ql-x-table');
+            if (!btn) return;
             btn.title = '表を挿入';
-            btn.className = 'ql-table-btn';
+            btn.classList.add('ql-table-btn');
             btn.innerHTML = '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect class="ql-stroke" x="1" y="1" width="14" height="14" rx="1.5"/><line class="ql-stroke" x1="6" y1="1" x2="6" y2="15"/><line class="ql-stroke" x1="11" y1="1" x2="11" y2="15"/><line class="ql-stroke" x1="1" y1="6" x2="15" y2="6"/><line class="ql-stroke" x1="1" y1="11" x2="15" y2="11"/></svg>';
             btn.addEventListener('mousedown', function (e) {
                 e.preventDefault();
                 e.stopPropagation();
                 toggleTablePicker(btn);
             });
-            group.appendChild(btn);
-            toolbar.appendChild(group);
         })();
 
         // ===== チェックボックスボタンをツールバーに追加 =====
         (function () {
-            var toolbar = document.querySelector('.ql-toolbar');
-            if (!toolbar) return;
-            var group = document.createElement('span');
-            group.className = 'ql-formats';
-            var btn = document.createElement('button');
-            btn.type = 'button';
+            var btn = document.querySelector('.ql-toolbar .ql-x-check');
+            if (!btn) return;
             btn.title = 'チェックボックスリスト';
             btn.innerHTML = '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect class="ql-stroke" x="1.5" y="2" width="5" height="5" rx="1"/><polyline class="ql-stroke" points="2.5 4.5 3.5 5.5 5.5 3.5"/><line class="ql-stroke" x1="9" y1="4.5" x2="14.5" y2="4.5"/><rect class="ql-stroke" x="1.5" y="9" width="5" height="5" rx="1"/><line class="ql-stroke" x1="9" y1="11.5" x2="14.5" y2="11.5"/></svg>';
             btn.addEventListener('mousedown', function (e) {
@@ -1415,52 +1456,70 @@
                 }
                 isDirty = true;
             });
-            group.appendChild(btn);
-            toolbar.appendChild(group);
         })();
 
-        // ===== 全文コピー・Markdownコピーボタンをツールバーに追加 =====
-        (function () {
-            var toolbar = document.querySelector('.ql-toolbar');
-            if (!toolbar) return;
+        // ===== チェックボタンの「選択中」表示（Quill標準ボタンと同じ見た目に） =====
+        quill.on('editor-change', function () {
+            var btn = document.querySelector('.ql-toolbar .ql-x-check');
+            var range = quill.getSelection();
+            if (!btn || !range) return;
+            var list = quill.getFormat(range).list;
+            btn.classList.toggle('ql-active', list === 'checked' || list === 'unchecked');
+        });
 
-            function makeBtn(title, doneMsg, svgInner, onClick) {
-                var group = document.createElement('span');
-                group.className = 'ql-formats';
-                var btn = document.createElement('button');
-                btn.type = 'button';
-                btn.title = title;
-                btn.innerHTML = svgInner;
-                btn.addEventListener('mousedown', function (e) {
-                    e.preventDefault();
+        // ===== 「その他」メニュー（全文コピー・Markdownコピー） =====
+        (function () {
+            var btn = document.getElementById('more-btn');
+            var menu = document.getElementById('more-menu');
+            var actions = {
+                'copy-all': { run: copyAllContent, done: '全文をコピーしました' },
+                'copy-md': { run: copyAsMarkdown, done: 'Markdownをコピーしました' }
+            };
+            var closeTimer;
+
+            function close() {
+                clearTimeout(closeTimer);
+                menu.querySelectorAll('button.copied').forEach(function (item) {
+                    item.classList.remove('copied');
+                    item.querySelector('span').textContent = item.dataset.label;
+                });
+                menu.classList.remove('open');
+                btn.setAttribute('aria-expanded', 'false');
+            }
+            function open() {
+                menu.classList.add('open');
+                var r = btn.getBoundingClientRect();
+                menu.style.top = (r.bottom + 4) + 'px';
+                menu.style.left = Math.max(8, r.right - menu.offsetWidth) + 'px';
+                btn.setAttribute('aria-expanded', 'true');
+            }
+            window.closeMoreMenu = close;
+
+            btn.addEventListener('click', function (e) {
+                e.stopPropagation();
+                menu.classList.contains('open') ? close() : open();
+            });
+            menu.querySelectorAll('button[data-action]').forEach(function (item) {
+                var label = item.querySelector('span');
+                item.dataset.label = label.textContent;
+                item.addEventListener('click', function (e) {
                     e.stopPropagation();
-                    onClick().then(function (ok) {
-                        if (!ok) { showToast('コピーできませんでした'); return; }
-                        showToast(doneMsg);
-                        btn.innerHTML = CHECK_SVG;
-                        btn.classList.add('copied');
-                        clearTimeout(btn._copyTimer);
-                        btn._copyTimer = setTimeout(function () {
-                            btn.innerHTML = svgInner;
-                            btn.classList.remove('copied');
-                        }, 1500);
+                    var a = actions[item.dataset.action];
+                    a.run().then(function (ok) {
+                        if (!ok) { showToast('コピーできませんでした'); close(); return; }
+                        showToast(a.done);
+                        item.classList.add('copied');
+                        label.textContent = 'コピーしました';
+                        clearTimeout(closeTimer);
+                        closeTimer = setTimeout(close, 700);
                     });
                 });
-                group.appendChild(btn);
-                toolbar.appendChild(group);
-            }
-
-            var CHECK_SVG = '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#2E9E5B" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5l3.5 3.5L13 4.5"/></svg>';
-
-            makeBtn('全文をコピー', '全文をコピーしました',
-                '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect class="ql-stroke" x="5" y="1" width="9" height="11" rx="1.5"/><path class="ql-stroke" d="M3 4H2a1 1 0 00-1 1v9a1 1 0 001 1h8a1 1 0 001-1v-1"/></svg>',
-                copyAllContent
-            );
-
-            makeBtn('Markdownとしてコピー', 'Markdownをコピーしました',
-                '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect class="ql-stroke" x="1" y="3" width="14" height="10" rx="1.5"/><path class="ql-stroke" d="M4 10.5V6l2.5 2.5L9 6v4.5"/><line class="ql-stroke" x1="11" y1="10.5" x2="13" y2="10.5"/><line class="ql-stroke" x1="12" y1="6" x2="12" y2="10.5"/></svg>',
-                copyAsMarkdown
-            );
+            });
+            document.addEventListener('click', function (e) {
+                if (!menu.contains(e.target)) close();
+            });
+            document.addEventListener('keydown', function (e) { if (e.key === 'Escape') close(); });
+            window.addEventListener('resize', close);
         })();
 
         // ===== 表サイズピッカー =====
@@ -2160,6 +2219,7 @@
 
         // keepScreen: 画面遷移せず内容だけ差し替える（同期による更新用）
         function openEditor(memo, keepScreen) {
+            if (!keepScreen && window.closeMoreMenu) closeMoreMenu();
             selectedMemoId = memo.id;
             openedUpdatedAt = memo.updated_at;
             document.getElementById('editor-screen').classList.remove('no-memo');
@@ -2188,6 +2248,7 @@
         }
 
         function backToList() {
+            if (window.closeMoreMenu) closeMoreMenu();
             requestSwitch(_doBackToList);
         }
 
