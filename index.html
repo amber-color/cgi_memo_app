@@ -613,6 +613,20 @@
             to { transform: rotate(360deg); }
         }
 
+        /* ===== ツールバーのピッカーを出しておくレイヤー ===== */
+        .ql-toolbar.ql-snow.picker-portal {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 0;
+            height: 0;
+            padding: 0;
+            border: none;
+            background: none;
+            z-index: 9999;
+        }
+        .picker-portal .ql-picker { position: static; height: 0; }
+
         /* ===== エディタの「その他」メニュー ===== */
         #more-menu {
             display: none;
@@ -1329,42 +1343,51 @@
             window.addEventListener('resize', updateToolbarFade);
         })();
 
-        // ===== ツールバーのピッカードロップダウンを overflow:hidden の外に展開 =====
+        // ===== ツールバーのピッカー（見出し・文字色・背景色）を開いている間だけ body 直下へ出す =====
+        // iPhone（特に PWA）では横スクロールするツールバーやスライドする画面の中に置いたままだと
+        // 選択肢が切り取られて表示されないことがあるため、外側の専用レイヤーに移して表示する。
         (function () {
             var toolbar = document.querySelector('.ql-toolbar');
             if (!toolbar) return;
+            // Quill のツールバー用スタイルがそのまま効くよう、同じクラスを持つ入れ物を用意
+            var portal = document.createElement('div');
+            portal.className = 'ql-toolbar ql-snow picker-portal';
+            document.body.appendChild(portal);
+            var qs = Element.prototype.querySelector;
 
             toolbar.querySelectorAll('.ql-picker').forEach(function (picker) {
                 var opts = picker.querySelector('.ql-picker-options');
                 if (!opts) return;
+                var shell = document.createElement('span');
+
+                // Quill 内部は picker.querySelector で選択肢を探すので、外に出している間も見つかるようにする
+                picker.querySelector = function (sel) {
+                    return qs.call(this, sel) || (opts.parentNode === shell ? qs.call(shell, sel) : null);
+                };
 
                 new MutationObserver(function () {
                     if (picker.classList.contains('ql-expanded')) {
+                        shell.className = picker.className;
+                        shell.appendChild(opts);
+                        portal.appendChild(shell);
                         var r = picker.getBoundingClientRect();
-                        var top = r.bottom + 2;
-                        var left = r.left;
-
                         opts.style.position = 'fixed';
-                        opts.style.top = top + 'px';
-                        opts.style.zIndex = '9999';
-                        opts.style.left = '';
-
-                        // 右端はみ出し防止（サイズ確定後に調整）
-                        requestAnimationFrame(function () {
-                            var w = opts.offsetWidth;
-                            if (left + w > window.innerWidth) {
-                                left = window.innerWidth - w - 4;
-                            }
-                            opts.style.left = Math.max(0, left) + 'px';
-                        });
-                    } else {
-                        opts.style.position = '';
-                        opts.style.top = '';
-                        opts.style.left = '';
-                        opts.style.zIndex = '';
+                        opts.style.top = (r.bottom + 2) + 'px';
+                        opts.style.left = Math.max(4, Math.min(r.left, window.innerWidth - opts.offsetWidth - 4)) + 'px';
+                    } else if (opts.parentNode === shell) {
+                        opts.style.position = opts.style.top = opts.style.left = '';
+                        picker.appendChild(opts);
+                        portal.removeChild(shell);
                     }
                 }).observe(picker, { attributes: true, attributeFilter: ['class'] });
             });
+
+            window.closeToolbarPickers = function () {
+                toolbar.querySelectorAll('.ql-picker.ql-expanded').forEach(function (pk) {
+                    pk.classList.remove('ql-expanded');
+                });
+            };
+            window.addEventListener('resize', closeToolbarPickers);
         })();
 
         // ===== 「- [ ] 項目」形式（iPhoneメモ等）の貼り付けをチェックリストに変換 =====
@@ -2249,6 +2272,7 @@
 
         function backToList() {
             if (window.closeMoreMenu) closeMoreMenu();
+            if (window.closeToolbarPickers) closeToolbarPickers();
             requestSwitch(_doBackToList);
         }
 
