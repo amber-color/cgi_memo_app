@@ -1420,6 +1420,28 @@
             }, true);
         })();
 
+        // ===== タブ・連続スペースを残す =====
+        // Quill は HTML 読み込み時に空白をまとめて1つにしてしまうため、保存したメモを開き直すと
+        // コードのインデント（タブや行頭スペース）が消える。次の場合は空白をそのまま使う：
+        //  ・保存済みメモの読み込み中（loadingSavedHtml）… 中身は Quill 自身が書き出したもの
+        //  ・貼り付け元がコード（<pre> や white-space:pre の中、VS Code などのエディタからのコピー）
+        var loadingSavedHtml = false;
+        function keepsWhitespace(node) {
+            for (var el = node.parentNode; el && el.nodeType === 1; el = el.parentNode) {
+                if (el.tagName === 'PRE' || el.classList.contains('ql-code-block')) return true;
+                if (el.style && /^(pre|break-spaces)/.test(el.style.whiteSpace)) return true;
+            }
+            return false;
+        }
+        quill.clipboard.addMatcher(Node.TEXT_NODE, function (node, delta) {
+            if (!loadingSavedHtml && !keepsWhitespace(node)) return delta;
+            var text = node.data;
+            // ブロックの間にある整形用の改行だけのテキストは従来どおり無視
+            if (/^\s*$/.test(text) && /[\r\n]/.test(text)) return delta;
+            var Delta = Quill.import('delta');
+            return new Delta().insert(loadingSavedHtml ? text.replace(/\r?\n/g, ' ') : text);
+        });
+
         // ===== <hr> ペースト時の変換（clipboard matcher） =====
         quill.clipboard.addMatcher('HR', function () {
             var Delta = Quill.import('delta');
@@ -2261,7 +2283,12 @@
                     body = body.replace(/<table([\s\S]*?)<\/table>/g,
                         '<div class="ql-html-table"><table$1</table></div>');
                 }
-                quill.clipboard.dangerouslyPasteHTML(body);
+                loadingSavedHtml = true;
+                try {
+                    quill.clipboard.dangerouslyPasteHTML(body);
+                } finally {
+                    loadingSavedHtml = false;
+                }
             }
 
             highlightActiveMemo();
