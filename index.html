@@ -1442,6 +1442,14 @@
             return new Delta().insert(loadingSavedHtml ? text.replace(/\r?\n/g, ' ') : text);
         });
 
+        // ===== やり直し: Ctrl+Y（Mac は ⌘+Y も）。Quill 標準では Windows 以外は Ctrl+Shift+Z のみ =====
+        if (!/Win/i.test(navigator.platform)) {
+            quill.keyboard.addBinding({ key: 'y', shortKey: true }, function () {
+                quill.history.redo();
+                return false;
+            });
+        }
+
         // ===== <hr> ペースト時の変換（clipboard matcher） =====
         quill.clipboard.addMatcher('HR', function () {
             var Delta = Quill.import('delta');
@@ -2147,6 +2155,13 @@
             isDirty = false;
         }
 
+        // メモを開いた・新規作成したときは「元に戻す」の履歴を空にする。
+        // 残っていると、開いた直後の Ctrl+Z で読み込み自体が取り消されて本文が消えたり、
+        // 前に開いていたメモの内容が出てきたりする
+        function resetUndoHistory() {
+            quill.history.clear();
+        }
+
         function requestSwitch(action) {
             if (!isDirty) { action(); return; }
             pendingAction = action;
@@ -2253,6 +2268,7 @@
                     ('0' + (jst.getMonth() + 1)).slice(-2) +
                     ('0' + jst.getDate()).slice(-2);
                 quill.setContents([]);
+                resetUndoHistory();
                 highlightActiveMemo();
                 document.getElementById('editor-screen').classList.remove('no-memo');
                 document.getElementById('editor-screen').classList.add('active');
@@ -2290,6 +2306,7 @@
                     loadingSavedHtml = false;
                 }
             }
+            resetUndoHistory();
 
             highlightActiveMemo();
             if (!keepScreen) document.getElementById('editor-screen').classList.add('active');
@@ -2379,6 +2396,7 @@
                             document.getElementById('memo-id').value = '';
                             document.getElementById('memo-title').value = '';
                             quill.setContents([]);
+                            resetUndoHistory();
                             setCleanState();
                             highlightActiveMemo();
                             document.getElementById('editor-screen').classList.add('no-memo');
