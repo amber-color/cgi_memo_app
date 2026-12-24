@@ -514,18 +514,42 @@
         .modal-buttons button:hover { opacity: 0.85; }
 
         .modal-sub { font-size: 13px; opacity: 0.7; }
-        .trash-box { width: 420px; text-align: left; }
-        .modal-box p.trash-title { margin-bottom: 4px; font-weight: 700; font-size: 17px; }
-        .modal-box p.trash-note { margin-bottom: 12px; }
-        .trash-list { max-height: min(55vh, 420px); overflow-y: auto; margin-bottom: 16px; }
-        .trash-item { display: flex; align-items: center; gap: 8px; padding: 10px 0; border-bottom: 1px solid rgba(128,128,128,0.25); }
-        .trash-item:last-child { border-bottom: none; }
-        .trash-info { flex: 1; min-width: 0; }
-        .trash-name { font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-        .trash-date { font-size: 12px; opacity: 0.65; margin-top: 2px; }
-        .trash-item button { flex-shrink: 0; padding: 6px 10px; font-size: 13px; border-radius: 6px; border: 1px solid rgba(128,128,128,0.4); background: none; color: inherit; cursor: pointer; }
-        .trash-item button.trash-restore { font-weight: 600; }
-        .trash-empty { padding: 24px 0; text-align: center; opacity: 0.6; font-size: 14px; }
+        /* ===== ゴミ箱（一覧画面を切り替えて表示） ===== */
+        .trash-header, .trash-footer, .trash-note { display: none; }
+        .memo-list-screen.trash-mode .list-header { display: none; }
+        .memo-list-screen.trash-mode .trash-header { display: flex; }
+        .memo-list-screen.trash-mode .trash-footer { display: block; }
+        .memo-list-screen.trash-mode .trash-note { display: block; }
+        .memo-list-screen.trash-mode .fab-new { display: none !important; }
+        .trash-header { align-items: center; padding: 8px; padding-top: calc(8px + env(safe-area-inset-top)); flex-shrink: 0; }
+        .trash-header-title { flex: 1; text-align: center; font-weight: 700; font-size: 16px; }
+        .trash-header-spacer { width: 36px; flex-shrink: 0; }
+        .trash-note { font-size: 12px; opacity: 0.6; padding: 4px 16px 8px; flex-shrink: 0; }
+        .trash-left { font-size: 11px; opacity: 0.6; margin-left: auto; flex-shrink: 0; padding-left: 8px; font-weight: normal; }
+        .memo-list-item .memo-title-text.trash-title-row { display: flex; }
+        .trash-title-row .trash-title-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+        .trash-footer { padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); border-top: 1px solid rgba(128,128,128,0.25); flex-shrink: 0; }
+        .trash-footer button, .trash-banner button { cursor: pointer; font-family: inherit; }
+        .trash-footer button { width: 100%; padding: 11px; border-radius: 8px; border: 1px solid rgba(192,57,43,0.5); background: none; color: #C0392B; font-size: 14px; font-weight: 600; }
+        .dark .trash-footer button { color: #FF7A6B; border-color: rgba(255,122,107,0.5); }
+        .trash-footer button:disabled { opacity: 0.4; cursor: default; }
+        .trash-banner { display: none; align-items: center; gap: 8px; padding: 10px 14px; margin: 8px 12px 12px; border-radius: 10px; background: rgba(128,128,128,0.12); font-size: 13px; }
+        .trash-banner-text { flex: 1; line-height: 1.5; }
+        .trash-banner button { flex-shrink: 0; padding: 6px 12px; border-radius: 6px; border: 1px solid rgba(128,128,128,0.4); background: none; color: inherit; font-size: 13px; }
+        .trash-banner button.trash-restore-btn { background: #555; border-color: #555; color: #FFF; font-weight: 600; }
+        .trash-banner button.trash-purge-btn { color: #C0392B; border-color: rgba(192,57,43,0.5); }
+        .dark .trash-banner button.trash-purge-btn { color: #FF7A6B; border-color: rgba(255,122,107,0.5); }
+        /* ゴミ箱のメモを開いているとき：読むだけ */
+        .editor-screen.trash-view .trash-banner { display: flex; }
+        .editor-screen.trash-view .editor-island > .ql-toolbar,
+        .editor-screen.trash-view .editor-island .toolbar-fade,
+        .editor-screen.trash-view #save-memo,
+        .editor-screen.trash-view #delete-memo,
+        .editor-screen.trash-view #more-btn { display: none !important; }
+        .editor-screen.trash-view .ql-html-table td { pointer-events: none; }
+        .editor-empty .empty-trash-text { display: none; }
+        body.in-trash .editor-empty .empty-normal-text { display: none; }
+        body.in-trash .editor-empty .empty-trash-text { display: inline; }
 
         .btn-danger {
             background: #555;
@@ -1100,19 +1124,6 @@
         <p id="login-msg"></p>
     </div>
 
-    <!-- ▼ゴミ箱 -->
-    <div id="trash-modal" class="modal-overlay" onclick="if (event.target === this) closeTrash()">
-        <div class="modal-box trash-box" role="dialog" aria-labelledby="trash-title">
-            <p id="trash-title" class="trash-title">ゴミ箱</p>
-            <p class="modal-sub trash-note">削除してから30日たったメモは自動で消えます</p>
-            <div id="trash-list" class="trash-list"></div>
-            <div class="modal-buttons">
-                <button class="btn-cancel" id="trash-empty-btn" onclick="emptyTrash()">空にする</button>
-                <button class="btn-ok" onclick="closeTrash()">閉じる</button>
-            </div>
-        </div>
-    </div>
-
     <!-- ▼削除確認モーダル -->
     <div id="delete-modal" class="modal-overlay">
         <div class="modal-box">
@@ -1179,15 +1190,24 @@
                         <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3H4a1 1 0 00-1 1v10a1 1 0 001 1h3"/><polyline points="11 13 15 9 11 5"/><line x1="15" y1="9" x2="7" y2="9"/></svg>
                     </button>
                 </div>
+                <div class="trash-header">
+                    <button class="icon-btn" onclick="closeTrash()" title="一覧へ戻る" aria-label="一覧へ戻る">
+                        <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="11 4.5 6.5 9 11 13.5"/></svg>
+                    </button>
+                    <div class="trash-header-title">ゴミ箱</div>
+                    <div class="trash-header-spacer"></div>
+                </div>
+                <div class="trash-note">削除してから30日たったメモは自動で消えます</div>
                 <div id="pull-indicator" class="pull-indicator"><div class="pull-spinner"></div><span class="pull-label"></span></div>
                 <div class="memo-list" id="memo-list"></div>
                 <button class="fab-new" onclick="createNewMemo()" title="新規メモ" aria-label="新規メモ">＋</button>
+                <div class="trash-footer"><button id="trash-empty-btn" onclick="emptyTrash()">ゴミ箱を空にする</button></div>
             </div>
 
             <!-- エディタ -->
             <div id="editor-screen" class="editor-screen no-memo">
                 <input type="hidden" id="memo-id">
-                <div class="editor-empty">メモを選択するか、<br>＋ボタン（Ctrl+N）で新規作成</div>
+                <div class="editor-empty"><span class="empty-normal-text">メモを選択するか、<br>＋ボタン（Ctrl+N）で新規作成</span><span class="empty-trash-text">ゴミ箱のメモを選ぶと<br>中身を確認できます</span></div>
                 <div class="editor-inner">
                     <div class="editor-island">
                         <div class="editor-header">
@@ -1206,6 +1226,11 @@
                             </button>
                         </div>
                         <!-- ql-toolbar はQuill初期化後にJSでここに移動 -->
+                        <div class="trash-banner">
+                            <span class="trash-banner-text" id="trash-banner-text">このメモはゴミ箱にあります</span>
+                            <button class="trash-purge-btn" onclick="purgeViewingTrash()">完全に削除</button>
+                            <button class="trash-restore-btn" onclick="restoreViewingTrash()">戻す</button>
+                        </div>
                     </div>
                     <div class="quill-wrapper">
                         <div id="quill-editor"></div>
@@ -1826,7 +1851,7 @@
 
             // 表セル内の編集も dirty として検出（Quill のtext-change では補足されない）
             quill.root.addEventListener('input', function (e) {
-                if (e.target.closest && e.target.closest('.ql-html-table')) {
+                if (trashViewingId === null && e.target.closest && e.target.closest('.ql-html-table')) {
                     isDirty = true;
                 }
             }, true);
@@ -1835,7 +1860,7 @@
             // ここでも切り替えると二重に反転して元に戻ってしまうので、未保存マークだけ付ける
             ['mousedown', 'touchstart'].forEach(function (type) {
                 quill.root.addEventListener(type, function (e) {
-                    if (e.target.closest && e.target.closest('li[data-list="checked"] > .ql-ui, li[data-list="unchecked"] > .ql-ui')) {
+                    if (trashViewingId === null && e.target.closest && e.target.closest('li[data-list="checked"] > .ql-ui, li[data-list="unchecked"] > .ql-ui')) {
                         isDirty = true;
                     }
                 }, true);
@@ -1895,7 +1920,7 @@
                 if (pullHeight >= PULL_READY) {
                     pullLabel.textContent = '更新中…';
                     pullInd.classList.add('visible', 'refreshing');
-                    loadMemos(true);
+                    if (trashMode) loadTrash(true); else loadMemos(true);
                 }
                 pullHeight = 0;
             });
@@ -1912,6 +1937,7 @@
                 if (document.visibilityState !== 'visible' || Date.now() - lastSyncAt < 10000) return;
                 lastSyncAt = Date.now();
                 silentSyncMemos();
+                if (trashMode) loadTrash('sync');
             };
             document.addEventListener('visibilitychange', syncOnReturn);
             window.addEventListener('focus', syncOnReturn);
@@ -1945,7 +1971,7 @@
 
                 var msg = '他の端末で更新されました';
                 var openId = document.getElementById('memo-id').value;
-                if (openId && openId !== 'new') {
+                if (openId && openId !== 'new' && trashViewingId === null) {
                     var open = newData.find(function (m) { return String(m.id) === openId; });
                     if (!open) {
                         msg = '開いているメモは他の端末で削除されました';
@@ -2208,6 +2234,7 @@
         }
 
         function displayMemos(memos) {
+            if (trashMode) return;
             var list = document.getElementById('memo-list');
             list.innerHTML = '';
             if (memos.length === 0) {
@@ -2264,6 +2291,8 @@
         // ===== メモ操作 =====
         function createNewMemo() {
             requestSwitch(function () {
+                if (trashMode) exitTrashMode();
+                setTrashView(false);
                 selectedMemoId = null;
                 openedUpdatedAt = null;
                 document.getElementById('memo-id').value = 'new';
@@ -2286,6 +2315,7 @@
         // keepScreen: 画面遷移せず内容だけ差し替える（同期による更新用）
         function openEditor(memo, keepScreen) {
             if (!keepScreen && window.closeMoreMenu) closeMoreMenu();
+            setTrashView(false);
             selectedMemoId = memo.id;
             openedUpdatedAt = memo.updated_at;
             document.getElementById('editor-screen').classList.remove('no-memo');
@@ -2330,7 +2360,9 @@
         }
 
         function saveMemo() {
+            if (trashViewingId !== null) return;
             var id = document.getElementById('memo-id').value;
+            if (!id) return;
             var title = document.getElementById('memo-title').value;
             var body = quill.root.innerHTML;
 
@@ -2376,72 +2408,188 @@
             });
         }
 
-        // ===== ゴミ箱 =====
+        // ===== ゴミ箱（一覧画面をゴミ箱の一覧に切り替える） =====
+        var trashMode = false;
+        var trashData = [];
+        var trashViewingId = null;
+
+        function trashDaysLeft(deletedAt) {
+            var t = Date.parse(String(deletedAt).replace(' ', 'T') + '+09:00');
+            if (isNaN(t)) return 30;
+            return Math.max(0, Math.ceil(30 - (Date.now() - t) / 86400000));
+        }
+        function trashLeftLabel(deletedAt) {
+            var d = trashDaysLeft(deletedAt);
+            return d > 0 ? 'あと' + d + '日' : 'まもなく消えます';
+        }
+
+        // エディタを「何も開いていない」状態にする
+        function clearEditor() {
+            setTrashView(false);
+            selectedMemoId = null;
+            openedUpdatedAt = null;
+            document.getElementById('memo-id').value = '';
+            document.getElementById('memo-title').value = '';
+            quill.setContents([]);
+            resetUndoHistory();
+            setCleanState();
+            highlightActiveMemo();
+            document.getElementById('editor-screen').classList.add('no-memo');
+            _doBackToList();
+        }
+
+        // ゴミ箱のメモを読むだけの表示に切り替える
+        function setTrashView(on, memo) {
+            var ed = document.getElementById('editor-screen');
+            ed.classList.toggle('trash-view', !!on);
+            quill.enable(!on);
+            document.getElementById('memo-title').readOnly = !!on;
+            trashViewingId = on ? memo.id : null;
+            if (on) {
+                var d = trashDaysLeft(memo.deleted_at);
+                document.getElementById('trash-banner-text').textContent =
+                    'このメモはゴミ箱にあります（' + (d > 0 ? 'あと' + d + '日' : 'まもなく自動削除') + '）';
+            }
+        }
+
         function openTrash() {
-            document.getElementById('trash-modal').style.display = 'flex';
-            loadTrash();
+            if (window.closeMoreMenu) closeMoreMenu();
+            if (window.closeToolbarPickers) closeToolbarPickers();
+            requestSwitch(function () {
+                trashMode = true;
+                document.body.classList.add('in-trash');
+                document.getElementById('memo-list-screen').classList.add('trash-mode');
+                clearEditor();
+                document.getElementById('memo-list').innerHTML = '';
+                document.getElementById('memo-list').scrollTop = 0;
+                loadTrash();
+            });
+        }
+
+        // 通常の一覧へ戻る。openFirst: PCでは先頭のメモを開く
+        function exitTrashMode() {
+            trashMode = false;
+            trashData = [];
+            document.body.classList.remove('in-trash');
+            document.getElementById('memo-list-screen').classList.remove('trash-mode');
+            if (trashViewingId !== null) clearEditor();
+            searchMemos();
         }
         function closeTrash() {
-            document.getElementById('trash-modal').style.display = 'none';
+            exitTrashMode();
+            if (memoData.length > 0 && window.innerWidth > 768) openEditor(memoData[0]);
         }
-        function loadTrash() {
-            var listEl = document.getElementById('trash-list');
+
+        // quiet: くるくるを出さない / 'sync' ならエラーも出さない
+        function loadTrash(quiet) {
+            if (!quiet) showLoading();
             ajaxRequest('memo.php?action=trash', 'POST', null, function (response) {
+                hideLoading();
+                var pullInd = document.getElementById('pull-indicator');
+                if (pullInd) pullInd.classList.remove('visible', 'refreshing');
+                if (!trashMode) return;
                 var items;
                 try { items = JSON.parse(response); } catch (e) { items = []; }
-                listEl.innerHTML = '';
-                document.getElementById('trash-empty-btn').disabled = !items.length;
-                if (!items.length) {
-                    var empty = document.createElement('div');
-                    empty.className = 'trash-empty';
-                    empty.textContent = 'ゴミ箱は空です';
-                    listEl.appendChild(empty);
-                    return;
+                trashData = Array.isArray(items) ? items : [];
+                // 開いていたメモが他の端末で戻された・消された
+                if (trashViewingId !== null && !trashData.some(function (m) { return m.id == trashViewingId; })) {
+                    clearEditor();
                 }
-                items.forEach(function (m) {
-                    var row = document.createElement('div');
-                    row.className = 'trash-item';
-                    var info = document.createElement('div');
-                    info.className = 'trash-info';
-                    var name = document.createElement('div');
-                    name.className = 'trash-name';
-                    name.textContent = m.title || '(無題)';
-                    var date = document.createElement('div');
-                    date.className = 'trash-date';
-                    date.textContent = '削除: ' + formatMemoDate(m.deleted_at);
-                    info.appendChild(name);
-                    info.appendChild(date);
-                    var restore = document.createElement('button');
-                    restore.className = 'trash-restore';
-                    restore.textContent = '戻す';
-                    restore.onclick = function () {
-                        ajaxRequest('memo.php?action=restore', 'POST', 'id=' + encodeURIComponent(m.id), function () {
-                            showToast('「' + (m.title || '無題') + '」を戻しました');
-                            loadTrash();
-                            loadMemos(true);
-                        });
-                    };
-                    var purge = document.createElement('button');
-                    purge.textContent = '完全に削除';
-                    purge.onclick = function () {
-                        if (!confirm('「' + (m.title || '無題') + '」を完全に削除します。元に戻せません。よろしいですか？')) return;
-                        ajaxRequest('memo.php?action=purge', 'POST', 'id=' + encodeURIComponent(m.id), function () {
-                            showToast('完全に削除しました');
-                            loadTrash();
-                        });
-                    };
-                    row.appendChild(info);
-                    row.appendChild(restore);
-                    row.appendChild(purge);
-                    listEl.appendChild(row);
+                displayTrash();
+            }, quiet === 'sync');
+        }
+
+        function displayTrash() {
+            var list = document.getElementById('memo-list');
+            list.innerHTML = '';
+            document.getElementById('trash-empty-btn').disabled = !trashData.length;
+            if (!trashData.length) {
+                var empty = document.createElement('div');
+                empty.className = 'list-empty';
+                empty.textContent = 'ゴミ箱は空です';
+                list.appendChild(empty);
+                return;
+            }
+            trashData.forEach(function (memo) {
+                var div = document.createElement('div');
+                div.className = 'memo-list-item' + (memo.id == trashViewingId ? ' active-memo' : '');
+                div.setAttribute('data-id', memo.id);
+
+                var titleEl = document.createElement('div');
+                titleEl.className = 'memo-title-text trash-title-row';
+                var label = document.createElement('span');
+                label.className = 'trash-title-label';
+                label.textContent = memo.title || '（無題）';
+                var left = document.createElement('span');
+                left.className = 'trash-left';
+                left.textContent = trashLeftLabel(memo.deleted_at);
+                titleEl.appendChild(label);
+                titleEl.appendChild(left);
+
+                var meta = document.createElement('div');
+                meta.className = 'memo-meta';
+                var dateEl = document.createElement('span');
+                dateEl.className = 'memo-date-text';
+                dateEl.textContent = '削除 ' + formatMemoDate(memo.deleted_at);
+                dateEl.title = memo.deleted_at;
+                var previewEl = document.createElement('span');
+                previewEl.className = 'memo-preview-text';
+                previewEl.textContent = memoPreview(memo.body);
+                meta.appendChild(dateEl);
+                meta.appendChild(previewEl);
+
+                div.appendChild(titleEl);
+                div.appendChild(meta);
+                div.onclick = function () { openTrashMemo(memo); };
+                list.appendChild(div);
+            });
+        }
+
+        function openTrashMemo(memo) {
+            openEditor(memo);
+            setTrashView(true, memo);
+            selectedMemoId = null;
+            displayTrash();
+        }
+
+        function restoreViewingTrash() {
+            var id = trashViewingId;
+            if (id === null) return;
+            showLoading();
+            ajaxRequest('memo.php?action=restore', 'POST', 'id=' + encodeURIComponent(id), function () {
+                ajaxRequest('memo.php?action=read', 'POST', null, function (response) {
+                    hideLoading();
+                    var list;
+                    try { list = JSON.parse(response); } catch (e) { list = []; }
+                    exitTrashMode();
+                    setMemoData(list);
+                    var memo = memoData.find(function (m) { return m.id == id; });
+                    if (memo) openEditor(memo);
+                    showToast('ゴミ箱から戻しました');
                 });
             });
         }
+
+        function purgeViewingTrash() {
+            var id = trashViewingId;
+            if (id === null) return;
+            var memo = trashData.find(function (m) { return m.id == id; });
+            var name = memo && memo.title ? memo.title : '無題';
+            if (!confirm('「' + name + '」を完全に削除します。元に戻せません。よろしいですか？')) return;
+            ajaxRequest('memo.php?action=purge', 'POST', 'id=' + encodeURIComponent(id), function () {
+                clearEditor();
+                showToast('完全に削除しました');
+                loadTrash(true);
+            });
+        }
+
         function emptyTrash() {
-            if (!confirm('ゴミ箱のメモをすべて完全に削除します。元に戻せません。よろしいですか？')) return;
+            if (!trashData.length) return;
+            if (!confirm('ゴミ箱のメモ' + trashData.length + '件をすべて完全に削除します。元に戻せません。よろしいですか？')) return;
             ajaxRequest('memo.php?action=purge', 'POST', null, function () {
+                clearEditor();
                 showToast('ゴミ箱を空にしました');
-                loadTrash();
+                loadTrash(true);
             });
         }
 
@@ -2465,16 +2613,7 @@
                         if (memoData.length > 0 && window.innerWidth > 768) {
                             openEditor(memoData[0]);
                         } else {
-                            selectedMemoId = null;
-                            openedUpdatedAt = null;
-                            document.getElementById('memo-id').value = '';
-                            document.getElementById('memo-title').value = '';
-                            quill.setContents([]);
-                            resetUndoHistory();
-                            setCleanState();
-                            highlightActiveMemo();
-                            document.getElementById('editor-screen').classList.add('no-memo');
-                            _doBackToList();
+                            clearEditor();
                         }
                     });
                 });
