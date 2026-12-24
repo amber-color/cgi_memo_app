@@ -86,9 +86,11 @@
             transition: background 0.2s;
         }
 
-        .icon-btn:hover {
-            background: rgba(128,128,128,0.2);
+        /* ホバーの色はマウスのときだけ（タッチだと指を離しても色が残るため） */
+        @media (hover: hover) {
+            .icon-btn:hover { background: rgba(128,128,128,0.2); }
         }
+        .icon-btn:active { background: rgba(128,128,128,0.2); }
 
         .memo-list {
             flex: 1;
@@ -269,7 +271,7 @@
             color: #DDD;
         }
 
-        .dark .memo-list-item:hover { background: #333; }
+        @media (hover: hover) { .dark .memo-list-item:hover { background: #333; } }
 
         .dark .active-memo {
             background: #3D3D3D;
@@ -306,12 +308,14 @@
         .dark .ql-toolbar .ql-fill { fill: #BBB; }
         .dark .ql-toolbar .ql-picker-label { color: #BBB; }
         .dark .ql-toolbar .ql-picker-options { background: #333; color: #DDD; }
-        .dark .ql-toolbar button:hover .ql-stroke,
         .dark .ql-toolbar .ql-active .ql-stroke { stroke: #FFF; }
-        .dark .ql-toolbar button:hover .ql-fill,
         .dark .ql-toolbar .ql-active .ql-fill { fill: #FFF; }
-        .dark .ql-toolbar button:hover,
         .dark .ql-toolbar .ql-active { color: #FFF; }
+        @media (hover: hover) {
+            .dark .ql-toolbar button:hover .ql-stroke { stroke: #FFF; }
+            .dark .ql-toolbar button:hover .ql-fill { fill: #FFF; }
+            .dark .ql-toolbar button:hover { color: #FFF; }
+        }
 
         .dark .ql-container {
             background: transparent !important;
@@ -364,7 +368,7 @@
             color: #333;
         }
 
-        .light .memo-list-item:hover { background: #F0F0F0; }
+        @media (hover: hover) { .light .memo-list-item:hover { background: #F0F0F0; } }
 
         .light .active-memo {
             background: #E8E8E8;
@@ -454,7 +458,8 @@
             transition: opacity 0.2s;
         }
 
-        .login-buttons button:hover { opacity: 0.85; }
+        @media (hover: hover) { .login-buttons button:hover { opacity: 0.85; } }
+        .login-buttons button:active { opacity: 0.85; }
 
         .btn-login {
             background: #4A4A4A;
@@ -511,7 +516,8 @@
             transition: opacity 0.2s;
         }
 
-        .modal-buttons button:hover { opacity: 0.85; }
+        @media (hover: hover) { .modal-buttons button:hover { opacity: 0.85; } }
+        .modal-buttons button:active { opacity: 0.85; }
 
         .modal-sub { font-size: 13px; opacity: 0.7; }
         /* ===== ゴミ箱（一覧画面を切り替えて表示） ===== */
@@ -686,7 +692,8 @@
             border-radius: 6px;
             cursor: pointer;
         }
-        #more-menu button:hover { background: rgba(255,255,255,0.08); }
+        @media (hover: hover) { #more-menu button:hover { background: rgba(255,255,255,0.08); } }
+        #more-menu button:active { background: rgba(255,255,255,0.08); }
         #more-menu button.copied { color: #2E9E5B; }
         body.light #more-menu {
             background: #FFF;
@@ -694,7 +701,8 @@
             box-shadow: 0 4px 20px rgba(0,0,0,0.15);
         }
         body.light #more-menu button { color: #333; }
-        body.light #more-menu button:hover { background: rgba(0,0,0,0.05); }
+        @media (hover: hover) { body.light #more-menu button:hover { background: rgba(0,0,0,0.05); } }
+        body.light #more-menu button:active { background: rgba(0,0,0,0.05); }
         #more-btn[aria-expanded="true"] { background: rgba(128,128,128,0.2); }
 
         /* ===== 表サイズ選択ピッカー ===== */
@@ -804,9 +812,35 @@
         body.dark .ql-snow .ql-picker-options .ql-picker-item {
             color: #CCC;
         }
-        body.dark .ql-snow .ql-picker-options .ql-picker-item:hover,
         body.dark .ql-snow .ql-picker-options .ql-picker-item.ql-selected {
             color: #FFF;
+        }
+
+        @media (hover: hover) {
+            body.dark .ql-snow .ql-picker-options .ql-picker-item:hover { color: #FFF; }
+        }
+        /* タッチ端末：Quill 標準の hover / focus の青色を出さない（押したあと色が残るため）。
+           オンになっている書式（ql-active / ql-selected）の色はそのまま */
+        @media (hover: none) {
+            .ql-snow.ql-toolbar button:not(.ql-active):hover, .ql-snow.ql-toolbar button:not(.ql-active):focus,
+            .ql-snow.ql-toolbar .ql-picker-label:not(.ql-active):hover,
+            .ql-snow.ql-toolbar .ql-picker-item:not(.ql-selected):hover { color: #444; }
+            .ql-snow.ql-toolbar button:not(.ql-active):hover .ql-stroke, .ql-snow.ql-toolbar button:not(.ql-active):focus .ql-stroke,
+            .ql-snow.ql-toolbar button:not(.ql-active):hover .ql-stroke-miter, .ql-snow.ql-toolbar button:not(.ql-active):focus .ql-stroke-miter,
+            .ql-snow.ql-toolbar .ql-picker-label:not(.ql-active):hover .ql-stroke { stroke: #444; }
+            .ql-snow.ql-toolbar button:not(.ql-active):hover .ql-fill, .ql-snow.ql-toolbar button:not(.ql-active):focus .ql-fill,
+            .ql-snow.ql-toolbar button:not(.ql-active):hover .ql-stroke.ql-fill, .ql-snow.ql-toolbar button:not(.ql-active):focus .ql-stroke.ql-fill,
+            .ql-snow.ql-toolbar .ql-picker-label:not(.ql-active):hover .ql-fill { fill: #444; }
+            body.dark .ql-snow.ql-toolbar button:not(.ql-active):hover, body.dark .ql-snow.ql-toolbar button:not(.ql-active):focus,
+            body.dark .ql-snow.ql-toolbar .ql-picker-label:not(.ql-active):hover { color: #BBB; }
+            body.dark .ql-snow.ql-toolbar button:not(.ql-active):hover .ql-stroke, body.dark .ql-snow.ql-toolbar button:not(.ql-active):focus .ql-stroke,
+            body.dark .ql-snow.ql-toolbar button:not(.ql-active):hover .ql-stroke-miter, body.dark .ql-snow.ql-toolbar button:not(.ql-active):focus .ql-stroke-miter,
+            body.dark .ql-snow.ql-toolbar .ql-picker-label:not(.ql-active):hover .ql-stroke { stroke: #BBB; }
+            body.dark .ql-snow.ql-toolbar button:not(.ql-active):hover .ql-fill, body.dark .ql-snow.ql-toolbar button:not(.ql-active):focus .ql-fill,
+            body.dark .ql-snow.ql-toolbar button:not(.ql-active):hover .ql-stroke.ql-fill, body.dark .ql-snow.ql-toolbar button:not(.ql-active):focus .ql-stroke.ql-fill,
+            body.dark .ql-snow.ql-toolbar .ql-picker-label:not(.ql-active):hover .ql-fill { fill: #BBB; }
+            body.dark .ql-snow .ql-picker-options .ql-picker-item:not(.ql-selected):hover { color: #CCC; }
+            .ql-toolbar.ql-snow .ql-color-picker .ql-picker-item:not(.ql-selected):hover { border-color: transparent; }
         }
 
         /* カラーピッカー ダーク対応 */
