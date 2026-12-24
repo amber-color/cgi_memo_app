@@ -1057,7 +1057,9 @@
             .light .fab-new { background: #333; color: #FFF; }
             .dark .fab-new { background: #E0E0E0; color: #222; }
             .fab-new:active { transform: scale(0.94); }
-            .memo-list { padding-bottom: calc(96px + env(safe-area-inset-bottom)) !important; }
+            /* ＋ボタンの分の余白は、メモが画面に収まらずスクロールするときだけ付ける
+               （常に付けると、収まっているのに空白までスクロールできてしまう） */
+            .memo-list.needs-fab-space { padding-bottom: calc(96px + env(safe-area-inset-bottom)) !important; }
         }
 
         /* ===== トースト通知 ===== */
@@ -2245,6 +2247,7 @@
                     ? '「' + q + '」に一致するメモはありません'
                     : 'メモがありません。＋ボタンで作成できます';
                 list.appendChild(empty);
+                fitListPadding();
                 return;
             }
             for (var i = 0; i < memos.length; i++) {
@@ -2278,7 +2281,17 @@
                     list.appendChild(div);
                 })(memos[i]);
             }
+            fitListPadding();
         }
+
+        // 一覧が画面に収まらないときだけ、＋ボタンの下に隠れない余白を付ける
+        function fitListPadding() {
+            var list = document.getElementById('memo-list');
+            if (!list) return;
+            list.classList.remove('needs-fab-space');
+            if (!trashMode && list.scrollHeight > list.clientHeight + 1) list.classList.add('needs-fab-space');
+        }
+        window.addEventListener('resize', function () { fitListPadding(); });
 
         function highlightActiveMemo() {
             var items = document.getElementById('memo-list').children;
@@ -2508,6 +2521,7 @@
                 empty.className = 'list-empty';
                 empty.textContent = 'ゴミ箱は空です';
                 list.appendChild(empty);
+                fitListPadding();
                 return;
             }
             trashData.forEach(function (memo) {
@@ -2543,6 +2557,7 @@
                 div.onclick = function () { openTrashMemo(memo); };
                 list.appendChild(div);
             });
+            fitListPadding();
         }
 
         function openTrashMemo(memo) {
