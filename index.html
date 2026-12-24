@@ -145,7 +145,8 @@
 
         /* 浮島（タイトル行 + ツールバー行） */
         .editor-island {
-            margin: 12px clamp(8px, 3vw, 48px) 0;
+            /* iPhoneの時計・電池の帯（セーフエリア）は枠の外に空ける */
+            margin: calc(12px + env(safe-area-inset-top)) clamp(8px, 3vw, 48px) 0;
             border-radius: 12px;
             overflow: hidden;
             flex-shrink: 0;
@@ -156,7 +157,6 @@
             align-items: center;
             gap: 4px;
             padding: 6px 8px;
-            padding-top: calc(6px + env(safe-area-inset-top));
             flex-shrink: 0;
         }
 
