@@ -1,4 +1,4 @@
-import { hashPassword, isHashed, verifyPassword, sha256, newToken, jstNow } from '../lib/auth.js';
+import { sha256, newToken, jstNow, checkLogin } from '../lib/auth.js';
 
 export async function onRequestPost({ request, env }) {
     const form = await request.formData();
@@ -17,20 +17,13 @@ export async function onRequestPost({ request, env }) {
 
     if (!id || !pw) return res('IDとパスワードを入力してください。');
 
-    if (mode === 'register') {
-        const existing = await env.DB.prepare('SELECT id FROM users WHERE id = ?').bind(id).first();
-        if (existing) return res('そのIDは使われています。');
-        await env.DB.prepare('INSERT INTO users (id, password) VALUES (?, ?)').bind(id, await hashPassword(pw)).run();
-        return res('登録完了しました。ログインしてください。');
-    }
+    // 自分専用のため新規登録は受け付けない
+    if (mode === 'register') return res('新規登録は受け付けていません。');
 
     if (mode === 'login') {
-        const user = await env.DB.prepare('SELECT password FROM users WHERE id = ?').bind(id).first();
-        if (!user || !(await verifyPassword(pw, user.password))) {
-            return res('IDまたはパスワードが間違っています。');
-        }
-        if (!isHashed(user.password)) {
-            await env.DB.prepare('UPDATE users SET password = ? WHERE id = ?').bind(await hashPassword(pw), id).run();
+        const r = await checkLogin(env, id, pw);
+        if (!r.ok) {
+            return res(r.locked ? 'ログインの失敗が続いたため、15分ほど待ってからもう一度お試しください。' : 'IDまたはパスワードが間違っています。');
         }
         const token = newToken();
         await env.DB.prepare('INSERT INTO sessions (token_hash, user, created_at) VALUES (?, ?, ?)')

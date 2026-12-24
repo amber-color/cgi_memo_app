@@ -461,12 +461,6 @@
             color: #FFF;
         }
 
-        .btn-register {
-            background: #E8E8E8;
-            color: #555;
-            border: 1px solid #D0D0D0;
-        }
-
         #login-msg {
             color: #C0392B;
             font-size: 14px;
@@ -518,6 +512,20 @@
         }
 
         .modal-buttons button:hover { opacity: 0.85; }
+
+        .modal-sub { font-size: 13px; opacity: 0.7; }
+        .trash-box { width: 420px; text-align: left; }
+        .modal-box p.trash-title { margin-bottom: 4px; font-weight: 700; font-size: 17px; }
+        .modal-box p.trash-note { margin-bottom: 12px; }
+        .trash-list { max-height: min(55vh, 420px); overflow-y: auto; margin-bottom: 16px; }
+        .trash-item { display: flex; align-items: center; gap: 8px; padding: 10px 0; border-bottom: 1px solid rgba(128,128,128,0.25); }
+        .trash-item:last-child { border-bottom: none; }
+        .trash-info { flex: 1; min-width: 0; }
+        .trash-name { font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .trash-date { font-size: 12px; opacity: 0.65; margin-top: 2px; }
+        .trash-item button { flex-shrink: 0; padding: 6px 10px; font-size: 13px; border-radius: 6px; border: 1px solid rgba(128,128,128,0.4); background: none; color: inherit; cursor: pointer; }
+        .trash-item button.trash-restore { font-weight: 600; }
+        .trash-empty { padding: 24px 0; text-align: center; opacity: 0.6; font-size: 14px; }
 
         .btn-danger {
             background: #555;
@@ -1088,15 +1096,27 @@
         <input type="password" id="password" placeholder="パスワード" autocomplete="current-password">
         <div class="login-buttons">
             <button class="btn-login" onclick="login()">ログイン</button>
-            <button class="btn-register" onclick="register()">新規登録</button>
         </div>
         <p id="login-msg"></p>
+    </div>
+
+    <!-- ▼ゴミ箱 -->
+    <div id="trash-modal" class="modal-overlay" onclick="if (event.target === this) closeTrash()">
+        <div class="modal-box trash-box" role="dialog" aria-labelledby="trash-title">
+            <p id="trash-title" class="trash-title">ゴミ箱</p>
+            <p class="modal-sub trash-note">削除してから30日たったメモは自動で消えます</p>
+            <div id="trash-list" class="trash-list"></div>
+            <div class="modal-buttons">
+                <button class="btn-cancel" id="trash-empty-btn" onclick="emptyTrash()">空にする</button>
+                <button class="btn-ok" onclick="closeTrash()">閉じる</button>
+            </div>
+        </div>
     </div>
 
     <!-- ▼削除確認モーダル -->
     <div id="delete-modal" class="modal-overlay">
         <div class="modal-box">
-            <p>このメモを削除しますか？</p>
+            <p>このメモをゴミ箱へ移しますか？<br><span class="modal-sub">30日間はゴミ箱から戻せます</span></p>
             <div class="modal-buttons">
                 <button id="confirm-delete" class="btn-danger">削除</button>
                 <button id="cancel-delete" class="btn-cancel">キャンセル</button>
@@ -1152,6 +1172,9 @@
                         <button class="search-clear" id="search-clear" title="検索をクリア" aria-label="検索をクリア">×</button>
                     </div>
                     <button class="icon-btn header-new-btn" onclick="createNewMemo()" title="新規メモ (Ctrl+N)">＋</button>
+                    <button class="icon-btn" id="trash-btn" onclick="openTrash()" title="ゴミ箱" aria-label="ゴミ箱">
+                        <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="3" y1="5" x2="15" y2="5"/><path d="M7.5 5V3.5a.5.5 0 01.5-.5h2a.5.5 0 01.5.5V5"/><path d="M5.5 5.5l1 9h5l1-9"/></svg>
+                    </button>
                     <button class="icon-btn" onclick="confirmLogout()" title="ログアウト">
                         <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3H4a1 1 0 00-1 1v10a1 1 0 001 1h3"/><polyline points="11 13 15 9 11 5"/><line x1="15" y1="9" x2="7" y2="9"/></svg>
                     </button>
@@ -1745,24 +1768,6 @@
                 showMemoScreen();
             } else {
                 msg.textContent = text;
-            }
-        }
-
-        async function register() {
-            var id = document.getElementById('userid').value.trim();
-            var pw = document.getElementById('password').value;
-            var msg = document.getElementById('login-msg');
-            if (!id || !pw) { msg.textContent = 'IDとパスワードを入力してください。'; return; }
-
-            try {
-                var res = await fetch('auth.php', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-                    body: 'mode=register&id=' + encodeURIComponent(id) + '&pw=' + encodeURIComponent(pw)
-                });
-                msg.textContent = await res.text();
-            } catch (e) {
-                msg.textContent = 'ネットワークエラー。再試行してください。';
             }
         }
 
@@ -2371,6 +2376,75 @@
             });
         }
 
+        // ===== ゴミ箱 =====
+        function openTrash() {
+            document.getElementById('trash-modal').style.display = 'flex';
+            loadTrash();
+        }
+        function closeTrash() {
+            document.getElementById('trash-modal').style.display = 'none';
+        }
+        function loadTrash() {
+            var listEl = document.getElementById('trash-list');
+            ajaxRequest('memo.php?action=trash', 'POST', null, function (response) {
+                var items;
+                try { items = JSON.parse(response); } catch (e) { items = []; }
+                listEl.innerHTML = '';
+                document.getElementById('trash-empty-btn').disabled = !items.length;
+                if (!items.length) {
+                    var empty = document.createElement('div');
+                    empty.className = 'trash-empty';
+                    empty.textContent = 'ゴミ箱は空です';
+                    listEl.appendChild(empty);
+                    return;
+                }
+                items.forEach(function (m) {
+                    var row = document.createElement('div');
+                    row.className = 'trash-item';
+                    var info = document.createElement('div');
+                    info.className = 'trash-info';
+                    var name = document.createElement('div');
+                    name.className = 'trash-name';
+                    name.textContent = m.title || '(無題)';
+                    var date = document.createElement('div');
+                    date.className = 'trash-date';
+                    date.textContent = '削除: ' + formatMemoDate(m.deleted_at);
+                    info.appendChild(name);
+                    info.appendChild(date);
+                    var restore = document.createElement('button');
+                    restore.className = 'trash-restore';
+                    restore.textContent = '戻す';
+                    restore.onclick = function () {
+                        ajaxRequest('memo.php?action=restore', 'POST', 'id=' + encodeURIComponent(m.id), function () {
+                            showToast('「' + (m.title || '無題') + '」を戻しました');
+                            loadTrash();
+                            loadMemos(true);
+                        });
+                    };
+                    var purge = document.createElement('button');
+                    purge.textContent = '完全に削除';
+                    purge.onclick = function () {
+                        if (!confirm('「' + (m.title || '無題') + '」を完全に削除します。元に戻せません。よろしいですか？')) return;
+                        ajaxRequest('memo.php?action=purge', 'POST', 'id=' + encodeURIComponent(m.id), function () {
+                            showToast('完全に削除しました');
+                            loadTrash();
+                        });
+                    };
+                    row.appendChild(info);
+                    row.appendChild(restore);
+                    row.appendChild(purge);
+                    listEl.appendChild(row);
+                });
+            });
+        }
+        function emptyTrash() {
+            if (!confirm('ゴミ箱のメモをすべて完全に削除します。元に戻せません。よろしいですか？')) return;
+            ajaxRequest('memo.php?action=purge', 'POST', null, function () {
+                showToast('ゴミ箱を空にしました');
+                loadTrash();
+            });
+        }
+
         function deleteMemo() {
             var id = document.getElementById('memo-id').value;
             if (!id || id === 'new') { alert('このメモはまだ保存されていません。'); return; }
@@ -2385,7 +2459,7 @@
                         var list;
                         try { list = JSON.parse(response); } catch (e) { list = []; }
                         setMemoData(list);
-                        showToast('削除しました');
+                        showToast('ゴミ箱へ移しました');
 
                         // PCは先頭のメモを開く。スマホ・メモなしは一覧に戻る
                         if (memoData.length > 0 && window.innerWidth > 768) {
